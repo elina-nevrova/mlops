@@ -1,0 +1,4 @@
+-r requirements-train.txt
+ipykernel==6.29.5
+jupyterlab==4.4.10
+nbclient==0.10.2
