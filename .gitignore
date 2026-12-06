@@ -1,0 +1,11 @@
+TutorTrace_dataset_and_benchmark/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+artifacts/
+model.pkl
