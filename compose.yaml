@@ -17,5 +17,25 @@ services:
     volumes:
       - model:/models
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    depends_on:
+      train:
+        condition: service_completed_successfully
+        restart: true
+    environment:
+      MODEL_DIR: /models
+    volumes:
+      - model:/models:ro
+    ports:
+      - "127.0.0.1:${API_PORT:-18080}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
 volumes:
   model:
