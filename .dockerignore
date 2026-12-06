@@ -1,0 +1,5 @@
+**
+!requirements-*.txt
+!tutortrace/
+!tutortrace/*.py
+tutortrace/**/__pycache__/
