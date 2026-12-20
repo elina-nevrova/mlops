@@ -92,6 +92,8 @@ curl -f -X POST http://127.0.0.1:18080/predict -H "Content-Type: application/jso
 | [notebooks/01_training.ipynb](notebooks/01_training.ipynb) | Чтение S3, разбиение по учащимся, обучение и сравнение моделей |
 | [notebooks/02_pipeline.ipynb](notebooks/02_pipeline.ipynb) | Отбор числовых колонок через ColumnTransformer, обучение Pipeline, сохранение и проверка после повторной загрузки |
 | [tutortrace/train.py](tutortrace/train.py) | Полный запуск обучения без Jupyter |
+| [app.py](app.py) | Streamlit-отчёт по результатам инференса и сравнение двух выборок |
+| [tutortrace/batch.py](tutortrace/batch.py), [tutortrace/monitoring.py](tutortrace/monitoring.py) | Пакетные предсказания в CSV и статистики для отчёта |
 | [tutortrace/api.py](tutortrace/api.py) | Загрузка артефакта и контракт JSON |
 | [Dockerfile.train](Dockerfile.train), [Dockerfile.api](Dockerfile.api) | Отдельные образы обучения и API |
 | [compose.yaml](compose.yaml), [compose.local.yaml](compose.local.yaml) | Порядок запуска и общий volume, дополнительный сервис MinIO для локальной проверки |
@@ -112,6 +114,7 @@ pytest
 | [tests/test_data.py](tests/test_data.py) | Разбор S3 URI, чтение CSV через мок S3, признаки истории, отказ на неверных данных, исключение общих ID и строк без метки, чтение локальных CSV |
 | [tests/test_pipeline.py](tests/test_pipeline.py) | Отбор и порядок колонок в ColumnTransformer, число прогнозов и вероятности, выбор модели при отсутствии истории, сохранение и загрузка с совпадением прогнозов |
 | [tests/test_api.py](tests/test_api.py) | `GET /health` и `POST /predict` через FastAPI `TestClient` на примерах из `examples/`, совпадение ответа с Pipeline, HTTP 422 на неверный запрос |
+| [tests/test_monitoring.py](tests/test_monitoring.py), [tests/test_app.py](tests/test_app.py) | Пакетные предсказания, статистики сдвига на заданных распределениях, отрисовка Streamlit-приложения через `AppTest` |
 
 ## CI
 
@@ -132,3 +135,19 @@ Workflow [tests.yml](.github/workflows/tests.yml) запускается на к
 | `rf_100_leaf20_depth10` | случайный лес, 100 деревьев, `min_samples_leaf=20`, `max_depth=10` | 0,358 | 43,6% |
 
 Более быстрый бустинг немного выигрывает по macro-F1, но полнота `testing` у него падает с 17,2% до 7,6%. Модель для API по-прежнему выбирается по валидации D1.
+
+
+## Анализ предсказаний в Streamlit
+
+```shell
+python -m pip install -r requirements-app.txt
+streamlit run app.py
+```
+
+Приложение откроется на `http://localhost:8501`. В боковой панели загружаются два CSV: базовая и новая выборки. Обязательна колонка `next_state`. Вероятности `prob_<класс>`, `student_id`, `window_end_s` и истинная метка `label_next_state` необязательны. Без загрузки используются готовые примеры из [examples/predictions](examples/predictions). Это предсказания текущей модели для всех окон D2 (задача GradeBook, базовая выборка) и D3 (задача Playlist, новая выборка). Обращение к API не требуется. Свой CSV можно получить из оконного CSV TutorTrace командой `python -m tutortrace.batch <windows.csv> <predictions.csv>`.
+
+Для каждой выборки показываются число объектов и учащихся, самый частый класс, средняя уверенность, доля прогнозов с уверенностью ниже 0,5 и средняя энтропия. При наличии меток выводятся также accuracy и macro-F1. Графики показывают доли классов в двух выборках, распределение уверенности, среднюю вероятность каждого класса и состав прогнозов по ходу сессии. Распределения предсказаний сравниваются по PSI, расстоянию Йенсена — Шеннона и χ²-тесту, уверенность — по KS-тесту.
+
+На примерах PSI равен 0,256, то есть сдвиг сильный. Доля прогнозов `seekingHelp` снижается с 42,1% до 19,4%, `debugging` растёт с 27,2% до 38,7%, средняя уверенность падает с 0,695 до 0,641. При этом на размеченных окнах D3 macro-F1 выше (0,466 против 0,416), поэтому сдвиг прогнозов сам по себе не означает падения качества.
+
+Примеры получены из данных TutorTrace=
