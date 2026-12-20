@@ -1,0 +1,5 @@
+-r requirements-train.txt
+-r requirements-api.txt
+-r requirements-app.txt
+httpx==0.29.0
+pytest==9.2.0
