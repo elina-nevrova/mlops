@@ -96,6 +96,21 @@ curl -f -X POST http://127.0.0.1:18080/predict -H "Content-Type: application/jso
 
 Обучение без Docker запускается командой `python -m tutortrace.train`. Она пишет `artifacts/model.pkl` и `artifacts/metrics.json`.
 
+## Тесты
+
+Тесты не требуют S3, Docker и полного обучения. Данные генерируются на лету (6–8 учащихся по 10–12 окон), S3-клиент подменяется объектом с методом `get_object`, Pipeline обучается с уменьшенным числом деревьев и итераций.
+
+```shell
+python -m pip install -r requirements-dev.txt
+pytest
+```
+
+| Файл | Что проверяется |
+| --- | --- |
+| [tests/test_data.py](tests/test_data.py) | Разбор S3 URI, чтение CSV через мок S3, признаки истории, отказ на неверных данных, исключение общих ID и строк без метки, чтение локальных CSV |
+| [tests/test_pipeline.py](tests/test_pipeline.py) | Отбор и порядок колонок в ColumnTransformer, число прогнозов и вероятности, выбор модели при отсутствии истории, сохранение и загрузка с совпадением прогнозов |
+| [tests/test_api.py](tests/test_api.py) | `GET /health` и `POST /predict` через FastAPI `TestClient` на примерах из `examples/`, совпадение ответа с Pipeline, HTTP 422 на неверный запрос |
+
 ## Эксперименты в MLflow
 
 [03_mlflow.ipynb](notebooks/03_mlflow.ipynb) использует MLflow как библиотеку без UI, запуски хранятся локально в SQLite `mlflow.db` и `mlruns/` в корне проекта. Если каталог `TutorTrace_dataset_and_benchmark` лежит в корне проекта, ноутбук читает CSV оттуда (`load_splits(data_dir)`), иначе из S3.
