@@ -95,3 +95,18 @@ curl -f -X POST http://127.0.0.1:18080/predict -H "Content-Type: application/jso
 | [compose.yaml](compose.yaml), [compose.local.yaml](compose.local.yaml) | Порядок запуска и общий volume, дополнительный сервис MinIO для локальной проверки |
 
 Обучение без Docker запускается командой `python -m tutortrace.train`. Она пишет `artifacts/model.pkl` и `artifacts/metrics.json`.
+
+## Эксперименты в MLflow
+
+[03_mlflow.ipynb](notebooks/03_mlflow.ipynb) использует MLflow как библиотеку без UI, запуски хранятся локально в SQLite `mlflow.db` и `mlruns/` в корне проекта. Если каталог `TutorTrace_dataset_and_benchmark` лежит в корне проекта, ноутбук читает CSV оттуда (`load_splits(data_dir)`), иначе из S3.
+
+В каждом запуске обучается Pipeline из `tutortrace.pipeline`. Логируются гиперпараметры, macro-F1, accuracy, F1 и полнота каждого класса на D2, матрица ошибок и сам Pipeline (`mlflow.sklearn`, формат cloudpickle). Сравнение строится через `mlflow.search_runs()`.
+
+| Запуск | Модель | Macro-F1, D2 | Accuracy, D2 |
+| --- | --- | ---: | ---: |
+| `hgb_history_lr015_leaves31` | бустинг с историей, `learning_rate=0.15`, 80 итераций, 31 лист | **0,418** | **53,7%** |
+| `hgb_history_lr007` | бустинг с историей, `learning_rate=0.07`, 120 итераций | 0,417 | 51,0% |
+| `rf_250_leaf5` | случайный лес, 250 деревьев, `min_samples_leaf=5` | 0,367 | 49,3% |
+| `rf_100_leaf20_depth10` | случайный лес, 100 деревьев, `min_samples_leaf=20`, `max_depth=10` | 0,358 | 43,6% |
+
+Более быстрый бустинг немного выигрывает по macro-F1, но полнота `testing` у него падает с 17,2% до 7,6%. Модель для API по-прежнему выбирается по валидации D1.
