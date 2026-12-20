@@ -1,5 +1,7 @@
 # Прогноз следующего этапа работы учащегося в Python IDE (TutorTrace)
 
+[![tests](https://github.com/elina-nevrova/mlops/actions/workflows/tests.yml/badge.svg)](https://github.com/elina-nevrova/mlops/actions/workflows/tests.yml)
+
 По действиям учащегося за последние 30 секунд и накопленной телеметрии модель предсказывает первый размеченный этап, начинающийся в момент закрытия окна или позже. Окна строятся с шагом 5 секунд. Классы описывают редактирование кода (`implementing`), отладку (`debugging`), тестирование (`testing`), обращение за помощью (`seekingHelp`) и сегменты обдумывания по автоматической разметке (`thinking`).
 
 ## Данные и оценка
@@ -110,6 +112,11 @@ pytest
 | [tests/test_data.py](tests/test_data.py) | Разбор S3 URI, чтение CSV через мок S3, признаки истории, отказ на неверных данных, исключение общих ID и строк без метки, чтение локальных CSV |
 | [tests/test_pipeline.py](tests/test_pipeline.py) | Отбор и порядок колонок в ColumnTransformer, число прогнозов и вероятности, выбор модели при отсутствии истории, сохранение и загрузка с совпадением прогнозов |
 | [tests/test_api.py](tests/test_api.py) | `GET /health` и `POST /predict` через FastAPI `TestClient` на примерах из `examples/`, совпадение ответа с Pipeline, HTTP 422 на неверный запрос |
+
+## CI
+
+Workflow [tests.yml](.github/workflows/tests.yml) запускается на каждый `push` и `pull_request`: устанавливает Python 3.12, зависимости из `requirements-dev.txt` и выполняет `pytest`. Секреты S3, Docker, MLflow-сервер и обучение на полных данных не нужны. История запусков доступна на вкладке [Actions](https://github.com/elina-nevrova/mlops/actions/workflows/tests.yml).
+
 
 ## Эксперименты в MLflow
 
