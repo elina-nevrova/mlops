@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import boto3
@@ -33,11 +34,16 @@ def read_windows(client, uri):
     bucket, key = parse_s3_uri(uri)
     body = client.get_object(Bucket=bucket, Key=key)["Body"]
     try:
-        frame = pd.read_csv(
-            body, usecols=[GROUP, WINDOW_END, TARGET, *FEATURES], dtype={GROUP: "string"}
-        )
+        return prepare_windows(body, uri)
     finally:
         body.close()
+
+
+def prepare_windows(source, uri):
+    """Read a window-level CSV (path or file object), validate it and add history features."""
+    frame = pd.read_csv(
+        source, usecols=[GROUP, WINDOW_END, TARGET, *FEATURES], dtype={GROUP: "string"}
+    )
     if frame[GROUP].isna().any() or frame[WINDOW_END].isna().any():
         raise ValueError(f"Missing student or window timestamp in {uri}")
     if frame.duplicated([GROUP, WINDOW_END]).any():
@@ -52,12 +58,19 @@ def read_windows(client, uri):
     return with_history(frame)
 
 
-def load_splits():
-    client = make_s3_client()
-    train_uri, test_uri = (os.getenv(name) for name in ("S3_TRAIN_URI", "S3_TEST_URI"))
-    if not train_uri or not test_uri or train_uri == test_uri:
-        raise ValueError("Set distinct S3_TRAIN_URI and S3_TEST_URI values")
-    train_raw, test_raw = (read_windows(client, uri) for uri in (train_uri, test_uri))
+def load_splits(data_dir=None):
+    """Load D1 for training and D2 for testing from S3, or from local CSVs in ``data_dir``."""
+    if data_dir is not None:
+        train_uri, test_uri = (
+            str(Path(data_dir) / f"deployment_{number}_windows.csv") for number in (1, 2)
+        )
+        train_raw, test_raw = (prepare_windows(uri, uri) for uri in (train_uri, test_uri))
+    else:
+        client = make_s3_client()
+        train_uri, test_uri = (os.getenv(name) for name in ("S3_TRAIN_URI", "S3_TEST_URI"))
+        if not train_uri or not test_uri or train_uri == test_uri:
+            raise ValueError("Set distinct S3_TRAIN_URI and S3_TEST_URI values")
+        train_raw, test_raw = (read_windows(client, uri) for uri in (train_uri, test_uri))
     overlap = set(train_raw[GROUP]) & set(test_raw[GROUP])
     train = train_raw.loc[~train_raw[GROUP].isin(overlap)].dropna(subset=[TARGET]).copy()
     test = test_raw.dropna(subset=[TARGET]).copy()
